@@ -1,0 +1,24 @@
+{
+  "name": "secure-file-upload",
+  "version": "1.0.0",
+  "description": "安全檔案上傳與存取控制系統 - 安全程式設計期末專題",
+  "main": "v1-vulnerable/server.js",
+  "scripts": {
+    "start:v1": "node v1-vulnerable/server.js",
+    "start:v2": "node v2-secure/server.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "semgrep": "node scripts/run-semgrep.js"
+  },
+  "keywords": ["security", "express", "file-upload"],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9.17.0",
+    "globals": "^15.14.0"
+  }
+}

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>安全檔案上傳與存取控制系統</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
+    h1 { font-size: 1.5rem; margin: 0 0 8px; }
+    .sub { color: #94a3b8; margin-bottom: 20px; font-size: 0.95rem; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .badge.v1 { background: #7f1d1d; color: #fecaca; }
+    .badge.v2 { background: #14532d; color: #bbf7d0; }
+    .badge.role-user { background: #1e3a5f; color: #bae6fd; }
+    .badge.role-admin { background: #713f12; color: #fde68a; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card h2 { font-size: 1rem; margin: 0 0 14px; color: #38bdf8; }
+    label { display: block; font-size: 0.85rem; color: #94a3b8; margin-bottom: 6px; }
+    input[type="text"], input[type="password"], input[type="file"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+    }
+    input[type="file"] { padding: 8px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-primary { background: #06b6d4; color: #0f172a; font-weight: 600; }
+    .btn-primary:hover { background: #22d3ee; }
+    .btn-secondary { background: #334155; color: #f8fafc; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover { background: #ef4444; }
+    .btn-sm { padding: 6px 12px; font-size: 0.85rem; }
+    #msg {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    #msg.ok { display: block; background: #14532d; color: #bbf7d0; }
+    #msg.err { display: block; background: #7f1d1d; color: #fecaca; }
+    #msg.info { display: block; background: #1e3a5f; color: #bae6fd; }
+    ul.files { list-style: none; padding: 0; margin: 0; }
+    ul.files li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid #334155;
+    }
+    ul.files li:last-child { border-bottom: none; }
+    .fname { word-break: break-all; flex: 1; }
+    .owner { color: #94a3b8; font-size: 0.85rem; margin-right: 8px; }
+    .empty { color: #64748b; font-size: 0.9rem; }
+    .hint { font-size: 0.8rem; color: #64748b; margin-top: 8px; }
+    .hidden { display: none !important; }
+    .user-info { color: #cbd5e1; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>安全檔案上傳與存取控制系統</h1>
+    <p class="sub">使用者登入 · 檔案隔離 · 管理員全域管理</p>
+    <div class="topbar">
+      <span id="versionBadge" class="badge v1">載入中…</span>
+      <span id="userBadge" class="badge role-user hidden"></span>
+      <button type="button" class="btn-secondary btn-sm hidden" id="logoutBtn">登出</button>
+    </div>
+
+    <div class="card" id="loginCard">
+      <h2>登入</h2>
+      <label for="usernameInput">帳號</label>
+      <input type="text" id="usernameInput" placeholder="alice 或 bob">
+      <label for="passwordInput">密碼</label>
+      <input type="password" id="passwordInput" placeholder="請輸入密碼">
+      <div class="row">
+        <button type="button" class="btn-primary" id="loginBtn">登入</button>
+      </div>
+      <p class="hint" id="loginHint"></p>
+    </div>
+
+    <div id="appPanel" class="hidden">
+      <p class="user-info" id="userInfo"></p>
+
+      <div class="card">
+        <h2>上傳檔案</h2>
+        <label for="fileInput">選擇檔案</label>
+        <input type="file" id="fileInput">
+        <div class="row">
+          <button type="button" class="btn-primary" id="uploadBtn">上傳</button>
+          <button type="button" class="btn-secondary" id="refreshBtn">重新整理列表</button>
+        </div>
+        <p class="hint" id="uploadHint"></p>
+      </div>
+
+      <div class="card">
+        <h2 id="filesTitle">我的檔案</h2>
+        <ul class="files" id="fileList">
+          <li class="empty">載入中…</li>
+        </ul>
+      </div>
+    </div>
+
+    <div id="msg"></div>
+  </div>
+
+  <script>
+    const port = window.location.port || '80';
+    const isV2 = port === '3001';
+    let authToken = localStorage.getItem('authToken') || '';
+    let currentUser = null;
+
+    const badge = document.getElementById('versionBadge');
+    badge.textContent = isV2 ? 'V2 修補版 · Port 3001' : 'V1 漏洞版 · Port 3000';
+    badge.className = 'badge ' + (isV2 ? 'v2' : 'v1');
+
+    document.getElementById('uploadHint').textContent = isV2
+      ? 'V2 僅允許：.txt .pdf .png .jpg .jpeg（上限 2MB）'
+      : 'V1 未限制副檔名（可測試任意檔案上傳漏洞）';
+
+    document.getElementById('loginHint').textContent = isV2
+      ? '測試帳號：alice/alice123、bob/bob123；管理員 admin 密碼為 ADMIN_PASSWORD 環境變數'
+      : '測試帳號：alice/alice123、bob/bob123；管理員 admin 見 CWE-798 演示（Semgrep／原始碼外洩）';
+
+    function authHeaders(json) {
+      const h = { Authorization: 'Bearer ' + authToken };
+      if (json) h['Content-Type'] = 'application/json';
+      return h;
+    }
+
+    function showMsg(text, type) {
+      const el = document.getElementById('msg');
+      el.textContent = text;
+      el.className = type;
+    }
+
+    function escapeHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    function setLoggedIn(user) {
+      currentUser = user;
+      document.getElementById('loginCard').classList.add('hidden');
+      document.getElementById('appPanel').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.remove('hidden');
+      const userBadge = document.getElementById('userBadge');
+      userBadge.textContent = user.role === 'admin' ? '管理員 · ' + user.username : '一般使用者 · ' + user.username;
+      userBadge.className = 'badge ' + (user.role === 'admin' ? 'role-admin' : 'role-user');
+      document.getElementById('userInfo').textContent = user.role === 'admin'
+        ? '您以管理員身份登入，可檢視並管理所有使用者的檔案。'
+        : '您以一般使用者登入，僅能管理自己上傳的檔案。';
+      document.getElementById('filesTitle').textContent = user.role === 'admin' ? '所有使用者檔案' : '我的檔案';
+      loadFiles();
+    }
+
+    function setLoggedOut() {
+      currentUser = null;
+      authToken = '';
+      localStorage.removeItem('authToken');
+      document.getElementById('loginCard').classList.remove('hidden');
+      document.getElementById('appPanel').classList.add('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('userBadge').classList.add('hidden');
+      document.getElementById('usernameInput').value = '';
+      document.getElementById('passwordInput').value = '';
+    }
+
+    async function login() {
+      const username = document.getElementById('usernameInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+      if (!username || !password) {
+        showMsg('請輸入帳號與密碼', 'err');
+        return;
+      }
+      try {
+        const res = await fetch('/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '登入失敗');
+        authToken = data.token;
+        localStorage.setItem('authToken', authToken);
+        setLoggedIn(data.user);
+        showMsg('登入成功：' + data.user.username, 'ok');
+      } catch (e) {
+        showMsg(e.message, 'err');
+      }
+    }
+
+    async function logout() {
+      try {
+        await fetch('/logout', { method: 'POST', headers: authHeaders() });
+      } catch { /* ignore */ }
+      setLoggedOut();
+      showMsg('已登出', 'info');
+    }
+
+    async function restoreSession() {
+      if (!authToken) return;
+      try {
+        const res = await fetch('/me', { headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) throw new Error();
+        setLoggedIn(data.user);
+      } catch {
+        setLoggedOut();
+      }
+    }
+
+    async function loadFiles() {
+      const list = document.getElementById('fileList');
+      try {
+        const res = await fetch('/files', { headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '無法載入');
+        const files = data.files || [];
+        if (files.length === 0) {
+          list.innerHTML = '<li class="empty">尚無檔案，請先上傳</li>';
+          return;
+        }
+        list.innerHTML = files.map((f) => {
+          const label = currentUser.role === 'admin'
+            ? `<span class="owner">${escapeHtml(f.owner)}</span>${escapeHtml(f.name)}`
+            : escapeHtml(f.name);
+          return `
+          <li>
+            <span class="fname">${label}</span>
+            <span>
+              <a href="/download/${encodeURIComponent(f.path)}" class="btn-secondary btn-sm dl-link" style="text-decoration:none;display:inline-block" data-path="${escapeHtml(f.path)}">下載</a>
+              <button type="button" class="btn-danger btn-sm" data-delete="${escapeHtml(f.path)}">刪除</button>
+            </span>
+          </li>`;
+        }).join('');
+        list.querySelectorAll('[data-delete]').forEach((btn) => {
+          btn.addEventListener('click', () => deleteFile(btn.getAttribute('data-delete')));
+        });
+        list.querySelectorAll('.dl-link').forEach((a) => {
+          a.addEventListener('click', async (e) => {
+            e.preventDefault();
+            const p = a.getAttribute('data-path');
+            const res = await fetch('/download/' + encodeURIComponent(p), { headers: authHeaders() });
+            if (!res.ok) { showMsg('下載失敗', 'err'); return; }
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = p.split('/').pop();
+            link.click();
+            URL.revokeObjectURL(url);
+          });
+        });
+      } catch (e) {
+        list.innerHTML = '<li class="empty">無法載入列表</li>';
+        if (e.message === 'Unauthorized') setLoggedOut();
+      }
+    }
+
+    async function uploadFile() {
+      const input = document.getElementById('fileInput');
+      if (!input.files.length) {
+        showMsg('請先選擇檔案', 'err');
+        return;
+      }
+      const form = new FormData();
+      form.append('file', input.files[0]);
+      try {
+        const res = await fetch('/upload', { method: 'POST', headers: { Authorization: 'Bearer ' + authToken }, body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '上傳失敗');
+        showMsg('上傳成功：' + data.filename, 'ok');
+        input.value = '';
+        loadFiles();
+      } catch (e) {
+        showMsg(e.message, 'err');
+      }
+    }
+
+    async function deleteFile(filePath) {
+      if (!confirm('確定刪除 ' + filePath + '？')) return;
+      try {
+        const res = await fetch('/delete/' + encodeURIComponent(filePath), {
+          method: 'DELETE',
+          headers: authHeaders(),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '刪除失敗');
+        showMsg('已刪除：' + data.path, 'ok');
+        loadFiles();
+      } catch (e) {
+        showMsg(e.message, 'err');
+      }
+    }
+
+    document.getElementById('loginBtn').addEventListener('click', login);
+    document.getElementById('passwordInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') login();
+    });
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+    document.getElementById('uploadBtn').addEventListener('click', uploadFile);
+    document.getElementById('refreshBtn').addEventListener('click', loadFiles);
+    restoreSession();
+  </script>
+</body>
+</html>

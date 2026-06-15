@@ -1,0 +1,29 @@
+rules:
+  - id: hardcoded-admin-password-v1
+    pattern: |
+      admin: { password: '...', role: 'admin' }
+    message: "Hardcoded admin password detected (CWE-798)"
+    languages: [javascript]
+    severity: ERROR
+    paths:
+      include:
+        - v1-vulnerable/
+
+  - id: path-join-user-input
+    pattern: path.join($BASE, filePath)
+    message: "User input joined into path - possible Path Traversal (CWE-22)"
+    languages: [javascript]
+    severity: WARNING
+    paths:
+      include:
+        - v1-vulnerable/
+
+  - id: multer-no-filefilter
+    pattern: |
+      multer({ storage: $STORAGE })
+    message: "Multer without fileFilter - possible Arbitrary File Upload (CWE-434)"
+    languages: [javascript]
+    severity: WARNING
+    paths:
+      include:
+        - v1-vulnerable/
